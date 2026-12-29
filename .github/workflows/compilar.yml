@@ -1,0 +1,73 @@
+name: Compilar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        minecraft: ['26.1.2', '26.2', '26.3', '26.4.1']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.4'
+      - run: gradle build -Pminecraft=${{ matrix.minecraft }} --stacktrace
+      - name: Conferir os encaixes no Minecraft de verdade
+        run: |
+          for j in $(find ~/.gradle .gradle -name '*.jar' -size +5M); do
+            if unzip -l "$j" | grep -q 'net/minecraft/server/level/ServerPlayerGameMode.class'; then MC="$j"; break; fi
+          done
+          echo "Minecraft: $MC"
+          javap -p -cp "$MC" net.minecraft.server.level.ServerPlayerGameMode > modo.txt
+          javap -p -cp "$MC" net.minecraft.commands.Commands > comandos.txt
+          grep -E 'destroyBlock|ServerPlayer player|ServerLevel level' modo.txt
+          grep -E 'registerVanillaCommands|getDispatcher|hasPermission|GAMEMASTERS|Commands\(' comandos.txt
+          grep -q 'public boolean destroyBlock(net.minecraft.core.BlockPos)' modo.txt
+          grep -q 'protected final net.minecraft.server.level.ServerPlayer player' modo.txt
+          grep -q 'protected net.minecraft.server.level.ServerLevel level' modo.txt
+          grep -q 'hasPermission(' comandos.txt
+          grep -q 'LEVEL_GAMEMASTERS' comandos.txt || javap -cp "$MC" net.minecraft.commands.CommandPermissionLevels | grep LEVEL_GAMEMASTERS
+          grep -qE 'static void registerVanillaCommands\(com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>, net.minecraft.commands.Commands\$CommandSelection, net.minecraft.commands.CommandBuildContext\)|public com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> getDispatcher\(\)' comandos.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: kAntiXray-${{ matrix.minecraft }}
+          path: build/libs/kAntiXray.jar
+
+  comparar:
+    name: O mesmo .jar serve para todas
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: jars
+      - name: As classes compiladas em cada versao tem que ser identicas
+        run: |
+          cd jars
+          for d in *; do mkdir -p "../x/$d"; unzip -q "$d/kAntiXray.jar" -d "../x/$d"; done
+          cd ../x
+          for d in *; do echo "$d $(cd "$d" && find . -name '*.class' | sort | xargs sha256sum | sha256sum)"; diff -r 'kAntiXray-26.4.1/me' "$d/me"; done
+          find kAntiXray-26.4.1 -type f | sort
+          cat kAntiXray-26.4.1/META-INF/MANIFEST.MF
+      - name: Anexar o .jar na release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" jars/kAntiXray-26.4.1/kAntiXray.jar --clobber --repo "${{ github.repository }}"
