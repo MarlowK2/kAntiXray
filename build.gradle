@@ -1,0 +1,28 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom}"
+}
+
+// Desde a 26.1 o Minecraft nao vem ofuscado, entao o mesmo .jar roda em Fabric, Forge e NeoForge.
+// O Loom entra aqui so para fornecer o Minecraft na hora de compilar.
+sourceSets {
+    anotacoes
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft}"
+    implementation "net.fabricmc:fabric-loader:${project.loader}"
+    compileOnly sourceSets.anotacoes.output
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+jar {
+    archiveFileName = 'kAntiXray.jar'
+    manifest {
+        attributes 'Implementation-Title': 'kAntiXray', 'Implementation-Version': project.version,
+            'MixinConfigs': 'kantixray.mixins.json' // o Forge le daqui
+    }
+}
