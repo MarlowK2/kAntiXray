@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "kantixray",
+  "version": "2.1.1",
+  "name": "kAntiXray",
+  "description": "Descubra se seus jogadores estao usando Xray. So precisa estar no servidor.",
+  "authors": ["KennyDev"],
+  "contributors": ["zLuccaa_", "Duaaal"],
+  "license": "All-Rights-Reserved",
+  "environment": "*",
+  "entrypoints": { "main": ["me.kennydev.antixray.loader.Fabric"] },
+  "mixins": ["kantixray.mixins.json"],
+  "depends": { "fabricloader": ">=0.18.0", "minecraft": ">=26.1- <26.5-", "java": ">=25" }
+}
